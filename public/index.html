@@ -69,7 +69,7 @@
       }
     }
 
-    function connect(options = {}) {
+    function connect() {
       if (!gameId) {
         setMode("idle");
         renderMeta();
@@ -79,7 +79,7 @@
       closeStream();
       setMode("streaming");
 
-      const streamCursor = options.replayFromStart ? 0 : cursor;
+      const streamCursor = cursor;
       es = new EventSource("/stream?gameId=" + encodeURIComponent(gameId) + "&cursor=" + streamCursor);
       renderMeta("connected");
 
@@ -132,7 +132,7 @@
 
     if (gameId) {
       answer.textContent = "";
-      connect({ replayFromStart: true });
+      connect();
     }
   </script>
 </body>
