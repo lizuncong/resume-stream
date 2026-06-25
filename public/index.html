@@ -6,6 +6,7 @@
   <style>
     body { font-family: sans-serif; max-width: 720px; margin: 40px auto; }
     textarea { width: 100%; height: 80px; }
+    button { margin-right: 6px; }
     pre { min-height: 220px; padding: 16px; background: #f6f6f6; white-space: pre-wrap; }
   </style>
 </head>
@@ -13,7 +14,8 @@
   <textarea id="q">刷新后为什么还能续上流式输出？</textarea>
   <br />
   <button id="ask">开始生成</button>
-  <button id="clear">清空</button>
+  <button id="disconnect" hidden>断开连接</button>
+  <button id="reconnect" hidden>重新连接</button>
 
   <p id="meta"></p>
   <pre id="answer"></pre>
@@ -22,6 +24,9 @@
     const q = document.querySelector("#q");
     const answer = document.querySelector("#answer");
     const meta = document.querySelector("#meta");
+    const askButton = document.querySelector("#ask");
+    const disconnectButton = document.querySelector("#disconnect");
+    const reconnectButton = document.querySelector("#reconnect");
 
     const initialParams = new URLSearchParams(window.location.search);
 
@@ -29,56 +34,73 @@
     let gameId = initialParams.get("gameId");
     let cursor = Number(initialParams.get("cursor") || 0);
 
-    function setQuery(nextGameId, nextCursor) {
-      const params = new URLSearchParams(window.location.search);
-
-      if (nextGameId) {
-        params.set("gameId", nextGameId);
-        params.set("cursor", String(nextCursor));
-      } else {
-        params.delete("gameId");
-        params.delete("cursor");
-      }
-
-      const query = params.toString();
-      const nextUrl = query ? window.location.pathname + "?" + query : window.location.pathname;
-      window.history.replaceState(null, "", nextUrl);
+    function setMode(mode) {
+      askButton.hidden = mode !== "idle";
+      disconnectButton.hidden = mode !== "streaming";
+      reconnectButton.hidden = mode !== "disconnected";
     }
 
-    function renderMeta() {
-      meta.textContent = gameId
+    function setQuery(nextGameId, nextCursor) {
+      if (!nextGameId) return;
+
+      const params = new URLSearchParams(window.location.search);
+      params.set("gameId", nextGameId);
+      params.set("cursor", String(nextCursor));
+      window.history.replaceState(null, "", window.location.pathname + "?" + params.toString());
+    }
+
+    function renderMeta(status) {
+      const state = gameId
         ? "gameId=" + gameId + " cursor=" + cursor
         : "尚未开始";
+
+      meta.textContent = status ? state + " " + status : state;
     }
 
-    function save() {
+    function save(status) {
       setQuery(gameId, cursor);
-      renderMeta();
+      renderMeta(status);
+    }
+
+    function closeStream() {
+      if (es) {
+        es.close();
+        es = null;
+      }
     }
 
     function connect(options = {}) {
-      if (!gameId) return;
-      if (es) es.close();
+      if (!gameId) {
+        setMode("idle");
+        renderMeta();
+        return;
+      }
+
+      closeStream();
+      setMode("streaming");
 
       const streamCursor = options.replayFromStart ? 0 : cursor;
       es = new EventSource("/stream?gameId=" + encodeURIComponent(gameId) + "&cursor=" + streamCursor);
+      renderMeta("connected");
 
       es.addEventListener("delta", (e) => {
         const data = JSON.parse(e.data);
         answer.textContent += data.delta;
         cursor = Number(e.lastEventId);
-        save();
+        save("connected");
       });
 
       es.addEventListener("done", () => {
-        renderMeta();
-        meta.textContent += " done";
-        es.close();
+        closeStream();
+        setMode("idle");
+        renderMeta("done");
       });
     }
 
-    document.querySelector("#ask").onclick = async () => {
-      if (es) es.close();
+    askButton.onclick = async () => {
+      closeStream();
+      setMode("streaming");
+      renderMeta("starting");
 
       const res = await fetch("/ask", {
         method: "POST",
@@ -91,20 +113,27 @@
       gameId = data.gameId;
       cursor = 0;
       answer.textContent = "";
-      save();
+      save("connected");
       connect();
     };
 
-    document.querySelector("#clear").onclick = () => {
-      if (es) es.close();
-      gameId = null;
-      cursor = 0;
-      answer.textContent = "";
-      save();
+    disconnectButton.onclick = () => {
+      closeStream();
+      setMode("disconnected");
+      renderMeta("disconnected");
     };
 
+    reconnectButton.onclick = () => {
+      connect();
+    };
+
+    setMode("idle");
     renderMeta();
-    connect({ replayFromStart: true });
+
+    if (gameId) {
+      answer.textContent = "";
+      connect({ replayFromStart: true });
+    }
   </script>
 </body>
 </html>
