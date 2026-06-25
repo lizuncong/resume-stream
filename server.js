@@ -53,7 +53,7 @@ function createJob(question) {
     for (const res of job.clients) {
       sse(res, event.id, "delta", { delta: event.delta });
     }
-  }, 80);
+  }, 200);
 
   return id;
 }
