@@ -1,5 +1,3 @@
-
-const html = `
 <!doctype html>
 <html>
 <head>
@@ -25,26 +23,45 @@ const html = `
     const answer = document.querySelector("#answer");
     const meta = document.querySelector("#meta");
 
+    const initialParams = new URLSearchParams(window.location.search);
+
     let es = null;
-    let messageId = localStorage.getItem("messageId");
-    let cursor = Number(localStorage.getItem("cursor") || 0);
+    let gameId = initialParams.get("gameId");
+    let cursor = Number(initialParams.get("cursor") || 0);
 
-    answer.textContent = localStorage.getItem("answer") || "";
+    function setQuery(nextGameId, nextCursor) {
+      const params = new URLSearchParams(window.location.search);
 
-    function save() {
-      if (messageId) localStorage.setItem("messageId", messageId);
-      localStorage.setItem("cursor", String(cursor));
-      localStorage.setItem("answer", answer.textContent);
-      meta.textContent = messageId
-        ? "messageId=" + messageId + " cursor=" + cursor
+      if (nextGameId) {
+        params.set("gameId", nextGameId);
+        params.set("cursor", String(nextCursor));
+      } else {
+        params.delete("gameId");
+        params.delete("cursor");
+      }
+
+      const query = params.toString();
+      const nextUrl = query ? window.location.pathname + "?" + query : window.location.pathname;
+      window.history.replaceState(null, "", nextUrl);
+    }
+
+    function renderMeta() {
+      meta.textContent = gameId
+        ? "gameId=" + gameId + " cursor=" + cursor
         : "尚未开始";
     }
 
-    function connect() {
-      if (!messageId) return;
+    function save() {
+      setQuery(gameId, cursor);
+      renderMeta();
+    }
+
+    function connect(options = {}) {
+      if (!gameId) return;
       if (es) es.close();
 
-      es = new EventSource("/stream?messageId=" + messageId + "&cursor=" + cursor);
+      const streamCursor = options.replayFromStart ? 0 : cursor;
+      es = new EventSource("/stream?gameId=" + encodeURIComponent(gameId) + "&cursor=" + streamCursor);
 
       es.addEventListener("delta", (e) => {
         const data = JSON.parse(e.data);
@@ -54,6 +71,7 @@ const html = `
       });
 
       es.addEventListener("done", () => {
+        renderMeta();
         meta.textContent += " done";
         es.close();
       });
@@ -70,7 +88,7 @@ const html = `
 
       const data = await res.json();
 
-      messageId = data.messageId;
+      gameId = data.gameId;
       cursor = 0;
       answer.textContent = "";
       save();
@@ -79,18 +97,14 @@ const html = `
 
     document.querySelector("#clear").onclick = () => {
       if (es) es.close();
-      localStorage.clear();
-      messageId = null;
+      gameId = null;
       cursor = 0;
       answer.textContent = "";
       save();
     };
 
-    save();
-    connect();
+    renderMeta();
+    connect({ replayFromStart: true });
   </script>
 </body>
 </html>
-`;
-
-module.exports = html

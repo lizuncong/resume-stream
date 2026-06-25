@@ -1,0 +1,26 @@
+{
+    "name":  "resume-stream",
+    "version":  "1.0.0",
+    "main":  "server.js",
+    "scripts":  {
+                    "test":  "node --test",
+                    "start":  "node server.js"
+                },
+    "repository":  {
+                       "type":  "git",
+                       "url":  "git+https://github.com/lizuncong/resume-stream.git"
+                   },
+    "keywords":  [
+
+                 ],
+    "author":  "",
+    "license":  "ISC",
+    "bugs":  {
+                 "url":  "https://github.com/lizuncong/resume-stream/issues"
+             },
+    "homepage":  "https://github.com/lizuncong/resume-stream#readme",
+    "description":  "",
+    "dependencies":  {
+                         "express":  "^5.1.0"
+                     }
+}
