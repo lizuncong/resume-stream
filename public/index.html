@@ -32,7 +32,6 @@
 
     let es = null;
     let gameId = initialParams.get("gameId");
-    let cursor = Number(initialParams.get("cursor") || 0);
 
     function setMode(mode) {
       askButton.hidden = mode !== "idle";
@@ -40,25 +39,21 @@
       reconnectButton.hidden = mode !== "disconnected";
     }
 
-    function setQuery(nextGameId, nextCursor) {
+    function setQuery(nextGameId) {
       if (!nextGameId) return;
 
       const params = new URLSearchParams(window.location.search);
       params.set("gameId", nextGameId);
-      params.set("cursor", String(nextCursor));
       window.history.replaceState(null, "", window.location.pathname + "?" + params.toString());
     }
 
     function renderMeta(status) {
-      const state = gameId
-        ? "gameId=" + gameId + " cursor=" + cursor
-        : "尚未开始";
-
+      const state = gameId ? "gameId=" + gameId : "尚未开始";
       meta.textContent = status ? state + " " + status : state;
     }
 
     function save(status) {
-      setQuery(gameId, cursor);
+      setQuery(gameId);
       renderMeta(status);
     }
 
@@ -78,15 +73,14 @@
 
       closeStream();
       setMode("streaming");
+      answer.textContent = "";
 
-      const streamCursor = cursor;
-      es = new EventSource("/stream?gameId=" + encodeURIComponent(gameId) + "&cursor=" + streamCursor);
+      es = new EventSource("/stream?gameId=" + encodeURIComponent(gameId));
       renderMeta("connected");
 
       es.addEventListener("delta", (e) => {
         const data = JSON.parse(e.data);
         answer.textContent += data.delta;
-        cursor = Number(e.lastEventId);
         save("connected");
       });
 
@@ -111,8 +105,6 @@
       const data = await res.json();
 
       gameId = data.gameId;
-      cursor = 0;
-      answer.textContent = "";
       save("connected");
       connect();
     };
@@ -131,7 +123,6 @@
     renderMeta();
 
     if (gameId) {
-      answer.textContent = "";
       connect();
     }
   </script>

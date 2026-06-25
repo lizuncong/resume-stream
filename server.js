@@ -67,7 +67,6 @@ app.post("/ask", (req, res) => {
 
 app.get("/stream", (req, res) => {
   const { gameId } = req.query;
-  const cursor = Number(req.query.cursor || 0);
   const job = jobs.get(gameId);
 
   if (!job) {
@@ -82,8 +81,8 @@ app.get("/stream", (req, res) => {
   });
   res.flushHeaders?.();
 
-  // Replay content generated while the browser was disconnected.
-  for (const event of job.events.slice(cursor)) {
+  // Replay all content generated so far.
+  for (const event of job.events) {
     sse(res, event.id, "delta", { delta: event.delta });
   }
 
