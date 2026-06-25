@@ -83,6 +83,7 @@ app.get("/stream", (req, res) => {
 
   // Replay all content generated so far.
   for (const event of job.events) {
+    // TODO需要优化，合并成一次给前端
     sse(res, event.id, "delta", { delta: event.delta });
   }
 
